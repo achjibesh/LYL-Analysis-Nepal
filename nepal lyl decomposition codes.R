@@ -1,3 +1,4 @@
+# load libraries
 suppressPackageStartupMessages({
   library(haven)
   library(data.table)
@@ -9,34 +10,32 @@ suppressPackageStartupMessages({
   library(dplyr)
   library(readxl)
   library(ggspatial)
-  
 })
-
 options(scipen = 1000)
 
 
 
 # DEGURBA map -------------------------------------------------------------
 
-  dgub.code <- read.csv("D:/khoj_nso/data/DEGURBA_codes.csv") %>% mutate(id = prov*1000000+dist*10000+gapa*100+ward)%>% data.table()
+  dgub.code <- read.csv("../data/DEGURBA_codes.csv") %>% 
+                mutate(id = prov*1000000+dist*10000+gapa*100+ward) %>% 
+                data.table()
   
   prov.nep <- st_read("D:/khoj_nso/Map shp file Nepal/Province/province.shp") %>% dplyr::select(fid, geometry)
   
-
-  # Step 3: Read the shapefile
   gnid_all  <- read.csv("../data/GNPop_id_with_migid.csv")
   setDT(gnid_all)
   
   data <- st_read("../data/shape file ward level/ward_DD.shp")
   setDT(data)
-  
   data<-data[Remarks=="okk"&OBJECTID==0,`:=` (DCODE=34,GN_CODE=1,STATE_CODE=2)]
-  
   
   data<-data[,SDDGN := STATE_CODE*10000+DCODE*100+GN_CODE
   ][gnid_all,on=.(SDDGN=id),`:=`(new_id_cbs2021=new_id_cbs2021,gapaname=gapaname_cbs2021 )
-  ][DISTRICT=="ROLPA" & GN_CODE==4, new_id_cbs2021:=54807][,region:=new_id_cbs2021*100+NEW_WARD_N ] %>% as.data.table()
-  
+  ][DISTRICT=="ROLPA" & GN_CODE==4, new_id_cbs2021:=54807
+   ][,region:=new_id_cbs2021*100+NEW_WARD_N ] %>% as.data.table()
+
+# correction of unmatched ward
   corrdt<-copy(data)[GaPa_NaPa == "Nechasalyan" & NEW_WARD_N==6
                      ][,`:=` (GaPa_NaPa = "Solududhkunda", Type_GN = "Nagarpalika", GN_CODE = 7,
                               NEW_WARD_N = 11, DDGNWW = 110711, DDGN = 11007, 
@@ -46,8 +45,8 @@ options(scipen = 1000)
                       )[dgub.code, on=.(region=id), reg:=i.urbrurname][order(region)]
   data.final[, reg := gsub("Peri Urban", "Peri-urban", reg)][, reg := fifelse(is.na(reg), "Designated areas", reg)]
   
-  
-  data.final<-st_as_sf(data.final)
+# ward-level shp file  
+data.final<-st_as_sf(data.final)
   
   p <- ggplot(data.final) +
     geom_sf(aes(fill = reg), color = "grey30", size = 0.1) +
@@ -68,10 +67,7 @@ options(scipen = 1000)
       legend.title = element_text(size = 10),
       legend.text = element_text(size = 9))
   
-
-ggsave( filename = "../Articles/Mortality differential/DEGURBA_Nepal.png",
-  plot = p, width = 10, height = 7, dpi = 300, bg = "white")
-
+print(p)
 
 # functions ---------------------------------------------------------------
 
@@ -125,11 +121,10 @@ RxiMatrix <- function(PP, Cum){
   FRx[is.infinite(FRx)] <- 0
   return(FRx)
 } #creates cause decomposition weight matrices
+
 LostYears2<-function(FLT, B){
   # FLT <- LT1
   # B <- WW
-  
-  
   N <- dim(FLT)[1]
   AgeI <- rep(1, N)
   lx <- as.numeric(FLT$lx)/100000
@@ -199,7 +194,6 @@ copy(deathdt)[,by=.(age),.(deaths=sum(deaths))
 #log-quadratic mortality rates
 tmp <- read.csv("../Articles/Mortality differential/nepal dgub all mx.csv")  %>% data.table()
 
-
 death.pop.sm <- tmp[dgub=="Nepal"][,.(dgub,sex,age, deaths, pop, mx_smooth)
 ][,setnames(.SD, "mx_smooth", "mx")][,dgub:=NULL]
 
@@ -220,7 +214,6 @@ causedt <-  copy(deathdt)[
 ][, .(deaths = sum(deaths)), by = .(sex, age, cause)][order(sex,age,cause)]
 
 NP_cause_count <- causedt[,Year:=2021][,setnames(.SD, c("deaths","age", "cause","sex"),  c("Count", "Age",  "Cause","Sex"))]
-
 
 
 #by pod
